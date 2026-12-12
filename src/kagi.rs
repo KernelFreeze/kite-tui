@@ -180,11 +180,14 @@ pub fn article_from_entry(category: &Category, entry: &Entry) -> Article {
         link,
         summary: html_to_text(summary_html),
         summary_blocks: html_to_summary_blocks(summary_html),
-        published_at: entry.published.or(entry.updated).and_then(|published| {
-            let nanos = i128::from(published.timestamp()) * 1_000_000_000
-                + i128::from(published.timestamp_subsec_nanos());
-            OffsetDateTime::from_unix_timestamp_nanos(nanos).ok()
-        }),
+        published_at: entry
+            .published
+            .as_ref()
+            .or(entry.updated.as_ref())
+            .and_then(|published| {
+                OffsetDateTime::from_unix_timestamp_nanos(published.timestamp().as_nanosecond())
+                    .ok()
+            }),
         categories,
     }
 }
@@ -358,7 +361,11 @@ fn fallback_article_id_seed(category: &Category, entry: &Entry, title: &str) -> 
         .published
         .as_ref()
         .or(entry.updated.as_ref())
-        .map(|date| date.to_rfc3339())
+        .map(|date| {
+            date.timestamp()
+                .display_with_offset(date.offset())
+                .to_string()
+        })
         .unwrap_or_default();
 
     format!("{}:{title}:{date}", category.file)
